@@ -1,0 +1,16 @@
+node_modules
+.next
+out
+data/*.db
+data/*.db-*
+.env
+.env.local
+*.log
+.DS_Store
+next-env.d.ts
+
+# TS build cache
+*.tsbuildinfo
+
+# lockfile omitted (deps are exact-pinned in package.json)
+package-lock.json

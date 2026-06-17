@@ -1,0 +1,49 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-navy-950 text-navy-100 antialiased;
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-navy-800 bg-navy-900/60 shadow-sm;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors disabled:opacity-50 disabled:pointer-events-none;
+  }
+  .btn-primary {
+    @apply btn bg-gold-400 text-navy-950 hover:bg-gold-300;
+  }
+  .btn-ghost {
+    @apply btn text-navy-200 hover:bg-navy-800;
+  }
+  .btn-outline {
+    @apply btn border border-navy-700 text-navy-100 hover:bg-navy-800;
+  }
+  .input {
+    @apply w-full rounded-lg border border-navy-700 bg-navy-950/60 px-3 py-2 text-sm text-navy-50 placeholder:text-navy-400 focus:border-gold-400 focus:outline-none focus:ring-1 focus:ring-gold-400;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-navy-300;
+  }
+  .tag {
+    @apply inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium;
+  }
+  .tag-gold { @apply tag bg-gold-400/15 text-gold-200; }
+  .tag-blue { @apply tag bg-navy-400/20 text-navy-100; }
+  .tag-green { @apply tag bg-emerald-500/15 text-emerald-300; }
+  .tag-amber { @apply tag bg-amber-500/15 text-amber-300; }
+  .tag-red { @apply tag bg-red-500/15 text-red-300; }
+}
+
+/* Thin scrollbars */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { @apply bg-navy-700 rounded-full; }
+::-webkit-scrollbar-track { @apply bg-transparent; }
