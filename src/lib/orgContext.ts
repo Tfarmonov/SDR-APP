@@ -1,11 +1,12 @@
 import { db, fromJSON } from "./db";
 import { OrgContext } from "./ai";
 
-export function loadOrgContext(orgId: string): OrgContext {
-  const org = db.prepare("SELECT name, industry FROM organizations WHERE id = ?").get(orgId) as
-    | { name: string; industry: string }
-    | undefined;
-  const profile = db.prepare("SELECT * FROM company_profiles WHERE org_id = ?").get(orgId) as any;
+export async function loadOrgContext(orgId: string): Promise<OrgContext> {
+  const org = await db.get<{ name: string; industry: string }>(
+    "SELECT name, industry FROM organizations WHERE id = ?",
+    orgId
+  );
+  const profile = (await db.get("SELECT * FROM company_profiles WHERE org_id = ?", orgId)) as any;
   return {
     companyName: org?.name || "Your Company",
     industry: org?.industry || "b2b_saas",

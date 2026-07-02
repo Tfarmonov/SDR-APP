@@ -1,17 +1,17 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Swords, Mail, MessageSquareWarning, HelpCircle, Trophy, CornerDownLeft, Loader2 } from "lucide-react";
+import { Search, Swords, Mail, MessageSquareWarning, HelpCircle, Trophy, Users, CornerDownLeft, Loader2 } from "lucide-react";
 import { api } from "@/lib/client";
 
 interface ResultItem { id: string; title: string; snippet?: string; }
 interface Group { type: string; label: string; items: ResultItem[]; }
 
 const ICONS: Record<string, any> = {
-  battlecard: Swords, template: Mail, objection: MessageSquareWarning, spin: HelpCircle, proofpoint: Trophy,
+  contact: Users, battlecard: Swords, template: Mail, objection: MessageSquareWarning, spin: HelpCircle, proofpoint: Trophy,
 };
 const ROUTES: Record<string, string> = {
-  battlecard: "/battlecards", template: "/templates", objection: "/objections", spin: "/spin", proofpoint: "/admin",
+  contact: "/contacts", battlecard: "/battlecards", template: "/templates", objection: "/objections", spin: "/spin", proofpoint: "/admin",
 };
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {

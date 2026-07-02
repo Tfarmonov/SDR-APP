@@ -24,8 +24,8 @@ export interface PersonaRow {
   buying_triggers: string;
 }
 
-export function matchPersona(orgId: string, prospectTitle: string): { persona: PersonaRow | null; score: number } {
-  const personas = db.prepare("SELECT * FROM personas WHERE org_id = ?").all(orgId) as PersonaRow[];
+export async function matchPersona(orgId: string, prospectTitle: string): Promise<{ persona: PersonaRow | null; score: number }> {
+  const personas = await db.all<PersonaRow>("SELECT * FROM personas WHERE org_id = ?", orgId);
   if (personas.length === 0) return { persona: null, score: 0 };
   const ptoks = new Set(tokens(prospectTitle));
 

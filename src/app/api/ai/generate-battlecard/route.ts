@@ -8,18 +8,19 @@ import { loadOrgContext } from "@/lib/orgContext";
 export const POST = withAuth(async ({ req, session }) => {
   const body = await req.json().catch(() => null);
   if (!body?.competitor_id) return error("competitor_id is required");
-  const comp = db.prepare("SELECT id, name FROM competitors WHERE id = ? AND org_id = ?").get(body.competitor_id, session.org_id) as
-    | { id: string; name: string }
-    | undefined;
+  const comp = await db.get<{ id: string; name: string }>(
+    "SELECT id, name FROM competitors WHERE id = ? AND org_id = ?", body.competitor_id, session.org_id
+  );
   if (!comp) return error("Competitor not found", 404);
 
-  const ctx = loadOrgContext(session.org_id);
+  const ctx = await loadOrgContext(session.org_id);
   const { data, source } = await generateBattleCard(ctx, comp.name);
 
   // Enrich competitor strengths/weaknesses if currently empty.
-  const current = db.prepare("SELECT strengths, weaknesses FROM competitors WHERE id = ?").get(comp.id) as any;
+  const current = (await db.get("SELECT strengths, weaknesses FROM competitors WHERE id = ?", comp.id)) as any;
   if (fromJSON<string[]>(current.strengths, []).length === 0) {
-    db.prepare("UPDATE competitors SET strengths = ?, weaknesses = ?, landmines = ? WHERE id = ?").run(
+    await db.run(
+      "UPDATE competitors SET strengths = ?, weaknesses = ?, landmines = ? WHERE id = ?",
       toJSON(data.strengths),
       toJSON(data.weaknesses),
       toJSON(data.trap_questions),
@@ -27,11 +28,12 @@ export const POST = withAuth(async ({ req, session }) => {
     );
   }
 
-  const existing = db.prepare("SELECT id FROM battle_cards WHERE competitor_id = ? AND org_id = ?").get(comp.id, session.org_id) as
-    | { id: string }
-    | undefined;
+  const existing = await db.get<{ id: string }>(
+    "SELECT id FROM battle_cards WHERE competitor_id = ? AND org_id = ?", comp.id, session.org_id
+  );
   if (existing) {
-    db.prepare("UPDATE battle_cards SET positioning = ?, counter_objections = ?, trap_questions = ?, status = 'draft' WHERE id = ?").run(
+    await db.run(
+      "UPDATE battle_cards SET positioning = ?, counter_objections = ?, trap_questions = ?, status = 'draft' WHERE id = ?",
       data.positioning,
       toJSON(data.counter_objections),
       toJSON(data.trap_questions),
@@ -39,9 +41,10 @@ export const POST = withAuth(async ({ req, session }) => {
     );
   } else {
     const { uid } = await import("@/lib/db");
-    db.prepare(
-      "INSERT INTO battle_cards (id, org_id, competitor_id, positioning, counter_objections, trap_questions, status) VALUES (?, ?, ?, ?, ?, ?, 'draft')"
-    ).run(uid("bc_"), session.org_id, comp.id, data.positioning, toJSON(data.counter_objections), toJSON(data.trap_questions));
+    await db.run(
+      "INSERT INTO battle_cards (id, org_id, competitor_id, positioning, counter_objections, trap_questions, status) VALUES (?, ?, ?, ?, ?, ?, 'draft')",
+      uid("bc_"), session.org_id, comp.id, data.positioning, toJSON(data.counter_objections), toJSON(data.trap_questions)
+    );
   }
   track(session.org_id, session.uid, "generate", "battlecard", comp.id, { source });
   return json({ data, source });

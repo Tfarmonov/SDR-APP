@@ -77,6 +77,7 @@ const TONE: Record<string, string> = {
   budget: "tag-amber", timing: "tag-blue", authority: "tag-gold", need: "tag-green",
   competitor: "tag-red", status_quo: "tag-blue",
   S: "tag-blue", P: "tag-amber", I: "tag-red", N: "tag-green",
+  new: "tag-blue", working: "tag-amber", meeting_set: "tag-green", handed_off: "tag-gold", disqualified: "tag-red",
 };
 export function Badge({ children, tone }: { children: ReactNode; tone?: string }) {
   return <span className={TONE[tone || ""] || "tag-blue"}>{children}</span>;

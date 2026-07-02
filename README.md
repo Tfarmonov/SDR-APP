@@ -9,7 +9,11 @@ This is a full-stack implementation of the [SDR Command Center product
 spec](#spec-coverage): front end **and** back end, runnable with **zero external
 accounts**.
 
-![Stack](https://img.shields.io/badge/Next.js-14-black) ![DB](https://img.shields.io/badge/SQLite-multi--tenant-blue) ![AI](https://img.shields.io/badge/Anthropic-optional-c4892a)
+![Stack](https://img.shields.io/badge/Next.js-14-black) ![DB](https://img.shields.io/badge/SQLite%20%7C%20Postgres-multi--tenant-blue) ![AI](https://img.shields.io/badge/Anthropic-optional-c4892a)
+
+> **Roadmap:** this app is evolving from an enablement library into a full
+> outreach execution platform (contacts, dialer, quick email, sequences).
+> See [ROADMAP.md](./ROADMAP.md) — the living memory of where this is headed.
 
 ---
 
@@ -47,10 +51,16 @@ onboarding wizard yourself.
   confidence upvotes, AI generation.
 - **SPIN Question Bank** — four-quadrant (S/P/I/N) layout, persona filtering,
   multi-select basket → copy as a list.
-- **Call Prep Generator** — enter a prospect's name + title; the persona-matching
-  engine assembles a one-pager (matched persona, opening line, top SPIN
-  questions, the right battle card, best proof points) with print/copy + history.
+- **Call Prep Generator** — enter a prospect's name + title (or start from a
+  contact); the persona-matching engine assembles a one-pager (matched persona,
+  opening line, top SPIN questions, the right battle card, best proof points)
+  with print/copy + history.
 - **Proof Points** — customer wins/metrics, persona-relevant.
+- **Contacts & Accounts** — the prospecting spine: people + companies, CSV
+  import with column auto-mapping and email dedupe, lead statuses
+  (new → working → meeting set → handed off / disqualified), and a full
+  **activity timeline** per contact (calls with dispositions, emails, LinkedIn
+  touches, notes, status changes). One-click "Prep call" from any contact.
 
 ### Platform (spec §3, §6, §7)
 - **MVC architecture** — Model (SQLite schema + JSON fields), View (React/Next
@@ -85,30 +95,36 @@ slide-over panels, quick-copy toasts, mobile-responsive.
 ```
 src/
   lib/                     # Controller + Model layer
-    schema.sql             # full DB schema (12 core entities + events)
-    db.ts                  # SQLite connection, JSON helpers
+    schema.ts              # full DB schema (15 entities), rendered for both dialects
+    db.ts                  # dual-driver adapter: SQLite (dev) / Postgres (prod)
     auth.ts / api.ts       # JWT, bcrypt, withAuth() RBAC wrapper, tenant scoping
     crud.ts / resources.ts # config-driven CRUD factory (org-scoped)
+    contacts.ts            # contact statuses, activity types, account resolution
     ai.ts                  # Anthropic + deterministic fallback generators
     onboarding.ts          # generation pipeline
     match.ts / render.ts   # persona matching + template rendering engines
     industry-packs.ts      # vertical content packs
   app/
-    api/                   # REST API (auth, content, ai, callprep, analytics, users, export)
+    api/                   # REST API (auth, content, contacts, ai, callprep, analytics, users, export)
     (app)/                 # authenticated shell + module pages
     login, signup, onboarding
   components/              # AppShell, CommandPalette, SlideOver, Toast, UI kit
 ```
 
-### Why SQLite + custom JWT instead of Supabase?
+### One codebase, two databases
 
-The spec recommends Supabase (Postgres + Auth) and Vercel. To keep this
-repository **runnable with no external setup**, it uses file-based SQLite and
-custom JWT auth while preserving the exact architecture the spec calls for:
-`org_id` tenant scoping on every table/query (the application-layer equivalent of
-Postgres RLS), JSONB-style flexible fields (JSON-in-TEXT), full-text-ish search,
-and RBAC. Swapping in Postgres/Supabase later is mechanical: the schema and
-query patterns map directly, and per-row `org_id` checks become RLS policies.
+The data layer (`src/lib/db.ts`) is an async adapter with two drivers:
+
+- **No `DATABASE_URL`** → file-based **SQLite** (better-sqlite3). Zero external
+  setup; perfect for local dev and demos.
+- **`DATABASE_URL` set** → **Postgres** (node-postgres). Placeholders,
+  timestamp defaults, and case-insensitive LIKE are translated at query time;
+  the schema bootstraps itself on first connection. This is what hosted
+  deployments use — serverless platforms have no persistent disk, and the
+  upcoming dialer/email webhooks need concurrent writes.
+
+Tenant isolation is unchanged either way: every query is scoped by the
+authenticated session's `org_id` (application-layer row-level security).
 
 ---
 
@@ -125,6 +141,39 @@ DATABASE_PATH=./data/sdr.db
 
 Without `ANTHROPIC_API_KEY`, all "Generate with AI" actions and onboarding use
 the built-in deterministic generators (responses are labeled "template engine").
+
+---
+
+## Deploying for pre-launch testing
+
+GitHub hosts the code, not the app — a Next.js server with a database can't
+run on GitHub Pages. Instead, connect this repo to a host (every option below
+deploys straight from GitHub and redeploys on every push):
+
+**Option A — Render (one blueprint, includes the database)**
+1. Push this repo to GitHub.
+2. In [Render](https://render.com): **New → Blueprint**, select the repo.
+   [`render.yaml`](./render.yaml) provisions the web service + free Postgres
+   and wires `DATABASE_URL` and `JWT_SECRET` automatically.
+3. Optionally set `ANTHROPIC_API_KEY` in the dashboard for real AI generation.
+
+**Option B — Vercel + managed Postgres**
+1. Create a free Postgres on [Neon](https://neon.tech) or
+   [Supabase](https://supabase.com) and copy its connection string.
+2. Import the repo in [Vercel](https://vercel.com) and set env vars:
+   `DATABASE_URL`, `JWT_SECRET` (long random string), optional
+   `ANTHROPIC_API_KEY`.
+3. Deploy. The schema creates itself on first request.
+
+**Option C — Docker (any VM, Fly.io, Railway)**
+```bash
+docker build -t sdr-command-center .
+docker run -p 3000:3000 -e JWT_SECRET=change-me -e DATABASE_URL=postgres://… sdr-command-center
+```
+
+To load the demo org into a hosted database, run the seed locally against it:
+`DATABASE_URL=postgres://… npm run seed`. Otherwise just open `/signup` and
+create a fresh workspace.
 
 ---
 

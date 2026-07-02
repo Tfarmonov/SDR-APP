@@ -4,7 +4,7 @@
 > feature commitment, and architecture change gets recorded here as we go.
 > Update it in the same commit as the change it describes.
 
-Last updated: 2026-07-02
+Last updated: 2026-07-02 (Phase 1 “Spine” + Phase 2 “Deployable” shipped)
 
 ---
 
@@ -48,15 +48,16 @@ A deployable, production-grade SDR outreach workspace where a rep can:
 ### Pillar A — Production deployment
 Turn the "zero-external-accounts demo" into a hosted app.
 
-- [ ] **Database migration: SQLite → Postgres** (Supabase or Neon).
-      The README already notes this was designed to be mechanical: `org_id`
-      scoping maps to RLS, JSON-in-TEXT maps to JSONB. This is a *prerequisite*
-      for serverless hosting (Vercel has no persistent disk) and for
-      concurrency once dialer/email webhooks arrive.
-- [ ] Migration framework (e.g. Drizzle or Prisma migrations) instead of a
-      single `schema.sql`.
-- [ ] Hosting: Vercel (app) + managed Postgres; or a single VM/Fly.io if we
-      want to keep SQLite short-term (LiteFS/volumes) — **decision pending**.
+- [x] **Postgres support** — done 2026-07-02 as a dual-driver adapter
+      (`src/lib/db.ts`): SQLite with no config (local dev), Postgres when
+      `DATABASE_URL` is set (hosted). Schema bootstraps itself on first
+      connection; dialect differences translated at query time.
+- [ ] Migration framework (e.g. Drizzle or Prisma migrations) — current
+      approach is additive `MIGRATIONS` list in db.ts; revisit when schema
+      churn grows.
+- [x] Hosting configs — done 2026-07-02: `render.yaml` blueprint (web +
+      Postgres), `Dockerfile` (standalone, works on Fly/Railway/any VM),
+      Vercel + Neon/Supabase documented in README.
 - [ ] Secrets management, per-environment config (dev/staging/prod).
 - [ ] Session hardening: token refresh/rotation, rate limiting, audit log.
 - [ ] Error tracking (Sentry) + structured logging.
@@ -111,13 +112,19 @@ Dialer and email need someone to dial and email. Today the app has no
 prospect/contact entity — **this is the first thing to build** because
 Pillars B and C both hang off it.
 
-- [ ] `contacts` + `accounts` (companies) tables: name, title, emails, phones,
-      timezone, persona match, status, owner, custom fields.
-- [ ] CSV import with column mapping + dedupe.
-- [ ] **Activity timeline** per contact: every call, email, note, task in one
-      feed (this table is also what the dialer and email modules write to).
-- [ ] Lead statuses & simple pipeline (new → working → meeting set → handed
-      off / disqualified).
+- [x] `contacts` + `accounts` tables — done 2026-07-02: name, title, email,
+      phone, LinkedIn, timezone, persona link, status, owner, custom fields.
+- [x] CSV import — done 2026-07-02: client-side parse, header auto-mapping
+      (first/last/full name, title, email, phone, company, linkedin), email
+      dedupe, account create-or-reuse by company name.
+- [x] **Activity timeline** — done 2026-07-02: `activities` table + per-contact
+      feed (calls w/ dispositions, emails, LinkedIn, notes, meetings, status
+      changes). This is the table the dialer (Pillar B) and quick email
+      (Pillar C) will write to.
+- [x] Lead statuses & pipeline — done 2026-07-02 (new → working → meeting_set
+      → handed_off / disqualified), status changes auto-logged to the timeline.
+- [x] Call-prep integration — "Prep call" from any contact prefills and links
+      the prep (`call_preps.contact_id`).
 - [ ] Later: CRM two-way sync (Salesforce, HubSpot) — activities push, contacts
       pull.
 
@@ -176,8 +183,8 @@ Ranked by how much they matter, with the reasoning:
 
 | Phase | Scope | Why this order |
 | --- | --- | --- |
-| **1. Spine** | Contacts/accounts + activity timeline + CSV import | Everything else writes to it |
-| **2. Deployable** | Postgres migration, migrations framework, hosting, job queue, Sentry | Webhooks (email/voice) need a public URL + concurrent DB |
+| **1. Spine ✅** | Contacts/accounts + activity timeline + CSV import | Everything else writes to it — **shipped 2026-07-02** |
+| **2. Deployable ✅ (core)** | Postgres support, hosting configs (Render/Vercel/Docker) — remaining: job queue, Sentry | Webhooks (email/voice) need a public URL + concurrent DB — **shipped 2026-07-02** |
 | **3. Quick Email** | Gmail/M365 OAuth, composer on templates, open/reply tracking | Highest value-to-effort; reuses the strongest existing module |
 | **4. Dialer** | Twilio numbers, browser softphone, call logging, call-prep pane | Needs Phase 2's infra; biggest wow-factor |
 | **5. Sequences + task queue** | Builder, enrollment, daily queue | Ties email + dialer into one workflow |
@@ -193,8 +200,11 @@ Ranked by how much they matter, with the reasoning:
 | 2026-07-02 | Email sending via rep's own mailbox (Gmail/M365 OAuth), not app-owned SMTP. | Deliverability, replies stay in rep's inbox, trust |
 | 2026-07-02 | Twilio proposed as telephony provider (pending confirmation). | Voice JS SDK, number provisioning, subaccounts, docs |
 | 2026-07-02 | Postgres migration required before dialer/email phases. | Serverless hosting + webhook concurrency; SQLite single-writer won't hold |
-| — | Hosting target (Vercel+Supabase vs Fly.io) | **OPEN** |
-| — | ORM/migrations tool (Drizzle vs Prisma vs raw SQL migrations) | **OPEN** |
+| 2026-07-02 | Dual-driver DB adapter instead of a hard SQLite→Postgres cutover. | Keeps `npm run dev` zero-setup while making every host (Render/Vercel/Docker) production-ready; one SQL dialect in app code, translated for pg at query time |
+| 2026-07-02 | Schema lives in `src/lib/schema.ts` (code, not .sql file). | Serverless bundlers don't ship loose files; one template renders both dialects |
+| 2026-07-02 | Render blueprint is the recommended pre-launch host; Vercel+Neon and Docker documented as alternates. | One-click from GitHub, DB included, free tier fits testing |
+| 2026-07-02 | Contacts writable by SDR role (not manager-gated like content). | Adding prospects/logging touches is rep work, not content management |
+| — | ORM/migrations tool (Drizzle vs Prisma vs raw SQL migrations) | **OPEN** — revisit at Phase 3 |
 
 ## 7. Memory notes (append-only)
 
@@ -202,3 +212,11 @@ Ranked by how much they matter, with the reasoning:
   v1 modules working, demo org PlanetBids seeds via `npm run seed`. No
   contact/prospect entity exists yet; templates render against ad-hoc
   "prospect context" rather than stored contacts.
+- 2026-07-02 — Shipped Phase 1 + Phase 2 together: async dual-DB adapter
+  (all ~29 files off better-sqlite3's sync API), contacts/accounts/activities
+  spine (API + UI + CSV import + timeline + nav + global search), deployment
+  (Dockerfile, render.yaml, README deploy guide). Seed now includes 3 demo
+  accounts / 5 contacts / 10 activities. `call_preps` gained `contact_id`
+  (first additive migration in `MIGRATIONS`, db.ts). Analytics now reports
+  contact/account counts and 7-day outreach mix. **Next up: Phase 3 — Quick
+  Email (Gmail/M365 OAuth + composer on templates).**

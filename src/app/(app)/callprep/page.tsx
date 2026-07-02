@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { PhoneCall, Loader2, Printer, Clock, Trash2, Target, HelpCircle, Swords, Trophy, Quote } from "lucide-react";
 import { api } from "@/lib/client";
 import { PageHeader, Spinner, EmptyState, CopyButton, Badge } from "@/components/ui";
@@ -23,9 +24,17 @@ interface Prep {
 
 export default function CallPrepPage() {
   const { toast } = useToast();
+  const params = useSearchParams();
   const [competitors, setCompetitors] = useState<Competitor[]>([]);
   const [history, setHistory] = useState<any[]>([]);
-  const [form, setForm] = useState({ prospect_name: "", prospect_title: "", prospect_company: "", competitor_id: "" });
+  // Prefilled when arriving via "Prep call" on a contact.
+  const [form, setForm] = useState({
+    prospect_name: params.get("name") || "",
+    prospect_title: params.get("title") || "",
+    prospect_company: params.get("company") || "",
+    competitor_id: "",
+    contact_id: params.get("contact_id") || "",
+  });
   const [prep, setPrep] = useState<Prep | null>(null);
   const [loading, setLoading] = useState(false);
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));

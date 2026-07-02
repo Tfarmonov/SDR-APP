@@ -3,15 +3,14 @@ import { getServerSession } from "@/lib/server-session";
 import { db } from "@/lib/db";
 import { AppShell } from "@/components/AppShell";
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = getServerSession();
   if (!session) redirect("/login");
 
-  const org = db
-    .prepare("SELECT id, name, industry, plan_tier, onboarded FROM organizations WHERE id = ?")
-    .get(session.org_id) as
-    | { id: string; name: string; industry: string; plan_tier: string; onboarded: number }
-    | undefined;
+  const org = await db.get<{ id: string; name: string; industry: string; plan_tier: string; onboarded: number }>(
+    "SELECT id, name, industry, plan_tier, onboarded FROM organizations WHERE id = ?",
+    session.org_id
+  );
   if (!org) redirect("/login");
   if (!org.onboarded) redirect("/onboarding");
 

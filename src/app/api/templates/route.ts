@@ -11,11 +11,12 @@ export const GET = withAuth(async ({ req, session }) => {
   }
   const q = sp.get("q");
   if (q) { where.push("(t.name LIKE ? OR t.subject LIKE ? OR t.body LIKE ?)"); args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
-  const rows = db.prepare(
+  const rows = await db.all(
     `SELECT t.*, p.title AS persona_title FROM templates t
      LEFT JOIN personas p ON p.id = t.persona_id
-     WHERE ${where.join(" AND ")} ORDER BY t.times_used DESC, t.created_at DESC`
-  ).all(...args) as any[];
+     WHERE ${where.join(" AND ")} ORDER BY t.times_used DESC, t.created_at DESC`,
+    ...args
+  );
   return json({ data: rows.map((r) => ({ ...r, variables: fromJSON(r.variables, []), tags: fromJSON(r.tags, []) })) });
 });
 
@@ -23,14 +24,13 @@ export const POST = withAuth(async ({ req, session }) => {
   const body = await req.json().catch(() => null);
   if (!body?.name || !body?.body) return error("name and body are required");
   const id = uid("tpl_");
-  db.prepare(
+  await db.run(
     `INSERT INTO templates (id, org_id, persona_id, name, channel, stage, subject, body, variables, tags, created_by, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id, session.org_id, body.persona_id ?? null, body.name, body.channel ?? "email",
     body.stage ?? "cold_outreach", body.subject ?? "", body.body, toJSON(body.variables ?? []),
     toJSON(body.tags ?? []), session.uid, body.status ?? "active"
   );
-  const row = db.prepare("SELECT * FROM templates WHERE id = ?").get(id) as any;
+  const row = (await db.get("SELECT * FROM templates WHERE id = ?", id)) as any;
   return json({ data: { ...row, variables: fromJSON(row.variables, []), tags: fromJSON(row.tags, []) } }, 201);
 }, "manager");

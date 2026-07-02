@@ -54,9 +54,10 @@ export function listHandler(cfg: ResourceConfig) {
       where.push("(" + cfg.search.map((c) => `${c} LIKE ?`).join(" OR ") + ")");
       for (const _ of cfg.search) args.push(`%${q}%`);
     }
-    const rows = db
-      .prepare(`SELECT * FROM ${cfg.table} WHERE ${where.join(" AND ")} ORDER BY ${cfg.order ?? "created_at DESC"}`)
-      .all(...args) as any[];
+    const rows = await db.all(
+      `SELECT * FROM ${cfg.table} WHERE ${where.join(" AND ")} ORDER BY ${cfg.order ?? "created_at DESC"}`,
+      ...args
+    );
     if (q) track(session.org_id, session.uid, "search", cfg.table, undefined, { q });
     return json({ data: rows.map((r) => deserialize(r, cfg)) });
   });
@@ -70,19 +71,20 @@ export function createHandler(cfg: ResourceConfig) {
     const values = pickWrite(body, cfg);
     const cols = ["id", "org_id", ...Object.keys(values)];
     const placeholders = cols.map(() => "?").join(", ");
-    db.prepare(`INSERT INTO ${cfg.table} (${cols.join(", ")}) VALUES (${placeholders})`).run(
+    await db.run(
+      `INSERT INTO ${cfg.table} (${cols.join(", ")}) VALUES (${placeholders})`,
       id,
       session.org_id,
       ...Object.values(values)
     );
-    const row = db.prepare(`SELECT * FROM ${cfg.table} WHERE id = ?`).get(id);
+    const row = await db.get(`SELECT * FROM ${cfg.table} WHERE id = ?`, id);
     return json({ data: deserialize(row, cfg) }, 201);
   }, cfg.writeRole ?? "manager");
 }
 
 export function getOneHandler(cfg: ResourceConfig) {
   return withAuth(async ({ session, params }) => {
-    const row = db.prepare(`SELECT * FROM ${cfg.table} WHERE id = ? AND org_id = ?`).get(params.id, session.org_id);
+    const row = await db.get(`SELECT * FROM ${cfg.table} WHERE id = ? AND org_id = ?`, params.id, session.org_id);
     if (!row) return error("Not found", 404);
     return json({ data: deserialize(row, cfg) });
   });
@@ -90,7 +92,7 @@ export function getOneHandler(cfg: ResourceConfig) {
 
 export function updateHandler(cfg: ResourceConfig) {
   return withAuth(async ({ req, session, params }) => {
-    const existing = db.prepare(`SELECT id FROM ${cfg.table} WHERE id = ? AND org_id = ?`).get(params.id, session.org_id);
+    const existing = await db.get(`SELECT id FROM ${cfg.table} WHERE id = ? AND org_id = ?`, params.id, session.org_id);
     if (!existing) return error("Not found", 404);
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object") return error("Invalid body");
@@ -98,30 +100,24 @@ export function updateHandler(cfg: ResourceConfig) {
     const keys = Object.keys(values);
     if (keys.length === 0) return error("No updatable fields provided");
     const setClause = keys.map((k) => `${k} = ?`).join(", ");
-    const hasUpdatedAt = cfg.fields.includes("updated_at") || columnExists(cfg.table, "updated_at");
-    db.prepare(
-      `UPDATE ${cfg.table} SET ${setClause}${hasUpdatedAt ? ", updated_at = datetime('now')" : ""} WHERE id = ? AND org_id = ?`
-    ).run(...Object.values(values), params.id, session.org_id);
-    const row = db.prepare(`SELECT * FROM ${cfg.table} WHERE id = ?`).get(params.id);
+    const hasUpdatedAt = cfg.fields.includes("updated_at") || (await db.columns(cfg.table)).has("updated_at");
+    await db.run(
+      `UPDATE ${cfg.table} SET ${setClause}${hasUpdatedAt ? ", updated_at = datetime('now')" : ""} WHERE id = ? AND org_id = ?`,
+      ...Object.values(values),
+      params.id,
+      session.org_id
+    );
+    const row = await db.get(`SELECT * FROM ${cfg.table} WHERE id = ?`, params.id);
     return json({ data: deserialize(row, cfg) });
   }, cfg.writeRole ?? "manager");
 }
 
 export function deleteHandler(cfg: ResourceConfig) {
   return withAuth(async ({ session, params }) => {
-    const info = db.prepare(`DELETE FROM ${cfg.table} WHERE id = ? AND org_id = ?`).run(params.id, session.org_id);
+    const info = await db.run(`DELETE FROM ${cfg.table} WHERE id = ? AND org_id = ?`, params.id, session.org_id);
     if (info.changes === 0) return error("Not found", 404);
     return json({ ok: true });
   }, cfg.writeRole ?? "manager");
-}
-
-const columnCache: Record<string, Set<string>> = {};
-function columnExists(table: string, col: string): boolean {
-  if (!columnCache[table]) {
-    const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
-    columnCache[table] = new Set(cols.map((c) => c.name));
-  }
-  return columnCache[table].has(col);
 }
 
 /** Build the standard collection (GET list, POST create) + item (GET/PUT/DELETE) handlers. */

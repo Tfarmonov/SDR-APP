@@ -44,7 +44,7 @@ export function withAuth(handler: Handler, minRole: Role = "sdr") {
   };
 }
 
-/** Record a usage event for analytics. Best-effort; never throws. */
+/** Record a usage event for analytics. Fire-and-forget; never throws. */
 export function track(
   org_id: string,
   user_id: string | null,
@@ -53,12 +53,17 @@ export function track(
   entity_id?: string,
   meta?: Record<string, unknown>
 ): void {
-  try {
-    db.prepare(
-      `INSERT INTO events (id, org_id, user_id, type, entity, entity_id, meta)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).run(uid("ev_"), org_id, user_id, type, entity ?? null, entity_id ?? null, JSON.stringify(meta ?? {}));
-  } catch {
+  db.run(
+    `INSERT INTO events (id, org_id, user_id, type, entity, entity_id, meta)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    uid("ev_"),
+    org_id,
+    user_id,
+    type,
+    entity ?? null,
+    entity_id ?? null,
+    JSON.stringify(meta ?? {})
+  ).catch(() => {
     /* analytics is best-effort */
-  }
+  });
 }

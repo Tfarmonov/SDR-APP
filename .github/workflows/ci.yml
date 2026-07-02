@@ -15,6 +15,7 @@ jobs:
           node-version: "20"
       - run: npm install
       - run: npm run typecheck
+      - run: npm run seed # smoke-tests the SQLite driver + schema bootstrap
       - run: npm run build
         env:
           JWT_SECRET: ci-test-secret

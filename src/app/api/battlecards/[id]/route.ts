@@ -2,7 +2,7 @@ import { withAuth, json, error } from "@/lib/api";
 import { db, toJSON } from "@/lib/db";
 
 export const PUT = withAuth(async ({ req, session, params }) => {
-  const existing = db.prepare("SELECT id FROM battle_cards WHERE id = ? AND org_id = ?").get(params.id, session.org_id);
+  const existing = await db.get("SELECT id FROM battle_cards WHERE id = ? AND org_id = ?", params.id, session.org_id);
   if (!existing) return error("Not found", 404);
   const body = await req.json().catch(() => null);
   if (!body) return error("Invalid body");
@@ -14,7 +14,8 @@ export const PUT = withAuth(async ({ req, session, params }) => {
   if (body.proof_point_ids !== undefined) map.proof_point_ids = toJSON(body.proof_point_ids);
   const keys = Object.keys(map);
   if (!keys.length) return error("No updatable fields");
-  db.prepare(`UPDATE battle_cards SET ${keys.map((k) => `${k} = ?`).join(", ")} WHERE id = ? AND org_id = ?`).run(
+  await db.run(
+    `UPDATE battle_cards SET ${keys.map((k) => `${k} = ?`).join(", ")} WHERE id = ? AND org_id = ?`,
     ...Object.values(map),
     params.id,
     session.org_id
@@ -23,7 +24,7 @@ export const PUT = withAuth(async ({ req, session, params }) => {
 }, "manager");
 
 export const DELETE = withAuth(async ({ session, params }) => {
-  const info = db.prepare("DELETE FROM battle_cards WHERE id = ? AND org_id = ?").run(params.id, session.org_id);
+  const info = await db.run("DELETE FROM battle_cards WHERE id = ? AND org_id = ?", params.id, session.org_id);
   if (!info.changes) return error("Not found", 404);
   return json({ ok: true });
 }, "manager");

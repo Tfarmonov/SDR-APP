@@ -4,9 +4,10 @@ import { hashPassword } from "@/lib/auth";
 import { z } from "zod";
 
 export const GET = withAuth(async ({ session }) => {
-  const rows = db
-    .prepare("SELECT id, name, email, role, status, territory, created_at FROM users WHERE org_id = ? ORDER BY created_at ASC")
-    .all(session.org_id);
+  const rows = await db.all(
+    "SELECT id, name, email, role, status, territory, created_at FROM users WHERE org_id = ? ORDER BY created_at ASC",
+    session.org_id
+  );
   return json({ data: rows });
 }, "manager");
 
@@ -25,12 +26,13 @@ export const POST = withAuth(async ({ req, session }) => {
   const parsed = inviteSchema.safeParse(body);
   if (!parsed.success) return error(parsed.error.issues[0]?.message || "Invalid input");
   const { name, email, role, territory } = parsed.data;
-  if (db.prepare("SELECT id FROM users WHERE email = ?").get(email.toLowerCase())) return error("Email already in use", 409);
+  if (await db.get("SELECT id FROM users WHERE email = ?", email.toLowerCase())) return error("Email already in use", 409);
   const tempPassword = parsed.data.password || "Welcome" + Math.random().toString(36).slice(2, 8) + "!";
   const id = uid("usr_");
-  db.prepare(
-    "INSERT INTO users (id, org_id, name, email, password_hash, role, status, territory) VALUES (?, ?, ?, ?, ?, ?, 'active', ?)"
-  ).run(id, session.org_id, name, email.toLowerCase(), hashPassword(tempPassword), role, territory ?? null);
+  await db.run(
+    "INSERT INTO users (id, org_id, name, email, password_hash, role, status, territory) VALUES (?, ?, ?, ?, ?, ?, 'active', ?)",
+    id, session.org_id, name, email.toLowerCase(), hashPassword(tempPassword), role, territory ?? null
+  );
   track(session.org_id, session.uid, "user_invite", "user", id);
   return json({ data: { id, name, email, role, temp_password: tempPassword } }, 201);
 }, "admin");

@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Command, LayoutDashboard, Swords, Mail, MessageSquareWarning, HelpCircle,
-  PhoneCall, BarChart3, Settings, Search, LogOut, Menu, X,
+  PhoneCall, BarChart3, Settings, Search, LogOut, Menu, X, Users,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { api } from "@/lib/client";
@@ -16,6 +16,7 @@ export interface SessionOrg { id: string; name: string; industry: string; plan_t
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, min: "sdr" },
+  { href: "/contacts", label: "Contacts", icon: Users, min: "sdr" },
   { href: "/battlecards", label: "Battle Cards", icon: Swords, min: "sdr" },
   { href: "/templates", label: "Email Templates", icon: Mail, min: "sdr" },
   { href: "/objections", label: "Objections", icon: MessageSquareWarning, min: "sdr" },

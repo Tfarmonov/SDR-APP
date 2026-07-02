@@ -1,5 +1,16 @@
 import { ResourceConfig } from "./crud";
 
+// Accounts (companies we prospect into). SDRs can create/edit — adding a
+// prospect's company is day-to-day rep work, not content management.
+export const accountsCfg: ResourceConfig = {
+  table: "accounts",
+  idPrefix: "acc_",
+  fields: ["name", "domain", "industry", "size", "location", "notes"],
+  search: ["name", "domain", "location"],
+  order: "name ASC",
+  writeRole: "sdr",
+};
+
 export const competitorsCfg: ResourceConfig = {
   table: "competitors",
   idPrefix: "cmp_",
